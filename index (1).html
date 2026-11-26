@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#008069">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>FaceToFace - Messenger, HD Audio & Video Calls</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        wa: {
+                            teal: '#008069',
+                            tealDark: '#005C4B',
+                            tealLight: '#25D366',
+                            headerDark: '#202C33',
+                            bgDark: '#111B21',
+                            chatBg: '#EFEAE2',
+                            chatDark: '#0B141A',
+                            bubbleOut: '#D9FDD3',
+                            bubbleOutDark: '#005C4B',
+                            hoverDark: '#2A3942'
+                        }
+                    },
+                    animation: {
+                        'float-up': 'floatUp 2.4s ease-out forwards',
+                        'pulse-ring': 'pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite',
+                    },
+                    keyframes: {
+                        floatUp: {
+                            '0%': { transform: 'translateY(0) scale(0.8)', opacity: '0' },
+                            '15%': { opacity: '1', transform: 'translateY(-15px) scale(1.1)' },
+                            '100%': { transform: 'translateY(-260px) scale(1.35)', opacity: '0' },
+                        },
+                        pulseRing: {
+                            '0%': { transform: 'scale(0.95)', opacity: '0.7' },
+                            '70%': { transform: 'scale(1.35)', opacity: '0' },
+                            '100%': { transform: 'scale(1.35)', opacity: '0' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(134, 150, 160, 0.35); border-radius: 10px; }
+
+        .chat-wallpaper {
+            background-color: #EFEAE2;
+            background-image: radial-gradient(rgba(0, 128, 105, 0.08) 1.2px, transparent 1.2px),
+                              radial-gradient(rgba(37, 211, 102, 0.08) 1.2px, #EFEAE2 1.2px);
+            background-size: 26px 26px;
+            background-position: 0 0, 13px 13px;
+        }
+        .dark .chat-wallpaper {
+            background-color: #0B141A;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1.2px, transparent 1.2px),
+                              radial-gradient(rgba(0, 168, 132, 0.05) 1.2px, #0B141A 1.2px);
+            background-size: 26px 26px;
+            background-position: 0 0, 13px 13px;
+        }
+
+        .mirror-video { transform: scaleX(-1); }
+        .wave-bar { animation: soundWave 1.1s ease-in-out infinite; }
+        .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+        .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+        .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+        @keyframes soundWave {
+            0%, 100% { height: 5px; }
+            50% { height: 20px; }
+        }
+        body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    </style>
+
+    <link rel="icon" type="image/png" sizes="512x512" href="face-to-face-512x512.png">
+    <link rel="apple-touch-icon" sizes="512x512" href="face-to-face-512x512.png">
+    <script>
+        (function() {
+            const manifest = {
+                name: "FaceToFace Messenger",
+                short_name: "FaceToFace",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#008069",
+                theme_color: "#008069",
+                icons: [{
+                    src: "face-to-face-512x512.png",
+                    sizes: "512x512",
+                    type: "image/png",
+                    purpose: "any maskable"
+                }]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+            const link = document.createElement("link");
+            link.rel = "manifest";
+            link.href = URL.createObjectURL(blob);
+            document.head.appendChild(link);
+        })();
+    </script>
+</head>
+<body class="bg-[#F0F2F5] dark:bg-wa-bgDark text-gray-900 dark:text-[#E9EDEF] font-sans h-screen w-screen overflow-hidden select-none">
+
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[130] flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-sm"></div>
+
+    <!-- INSTALL BANNER (SHOWN WHEN APP IS OPENED / INSTALLED) -->
+    <div id="app-install-banner" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-[80] w-[92%] max-w-md bg-[#005C4B] text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 border border-white/15">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-mobile-screen-button text-lg text-[#25D366]"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs font-extrabold truncate">FaceToFace App Ready</p>
+                <p class="text-[11px] text-white/80 truncate">Connected to phone & instant dialer</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <button id="install-pwa-btn" onclick="triggerAppInstall()" class="hidden px-3 py-1.5 rounded-full bg-[#25D366] text-gray-950 text-xs font-extrabold">Install</button>
+            <button onclick="document.getElementById('app-install-banner').classList.add('hidden')" class="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- FIRST-TIME MOBILE REGISTRATION -->
+    <div id="onboarding-screen" class="hidden fixed inset-0 z-[100] bg-white dark:bg-wa-bgDark flex-col items-center justify-between p-6 text-center overflow-y-auto">
+        <div class="w-full max-w-sm mx-auto my-auto space-y-6">
+            <div class="w-20 h-20 rounded-full bg-[#008069] text-white flex items-center justify-center text-3xl mx-auto shadow-lg shadow-[#008069]/30">
+                <i class="fa-solid fa-user-group"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-extrabold text-[#008069] dark:text-[#25D366]">Welcome to FaceToFace</h1>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-relaxed">
+                    Enter your Name and Mobile Number to auto-connect your phone and enable instant calls & contacts.
+                </p>
+            </div>
+            <div class="space-y-3 text-left bg-gray-50 dark:bg-wa-headerDark p-4 rounded-2xl border border-gray-200 dark:border-gray-700">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Your Full Name</label>
+                    <input id="setup-name-input" type="text" placeholder="e.g., Md. Jakir Hossain"
+                           class="w-full bg-white dark:bg-wa-bgDark border border-gray-200 dark:border-gray-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Mobile Number (with Country Code)</label>
+                    <input id="setup-phone-input" type="tel" placeholder="e.g., +880 17XX-XXXXXX"
+                           class="w-full bg-white dark:bg-wa-bgDark border border-gray-200 dark:border-gray-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">About Bio</label>
+                    <input id="setup-about-input" type="text" value="Hey there! I am using FaceToFace."
+                           class="w-full bg-white dark:bg-wa-bgDark border border-gray-200 dark:border-gray-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+            </div>
+            <button onclick="completeOnboarding()" class="w-full py-3 rounded-full bg-[#008069] hover:bg-[#006a57] text-white font-bold text-sm shadow-lg shadow-[#008069]/30 transition active:scale-95">
+                AGREE AND CONTINUE
+            </button>
+        </div>
+        <p class="text-[11px] text-gray-400">End-to-End Encrypted · FaceToFace Messenger</p>
+    </div>
+
+    <!-- MAIN SPLIT MESSENGER APP -->
+    <div id="messenger-app" class="h-full w-full flex overflow-hidden bg-white dark:bg-wa-bgDark">
+
+        <!-- LEFT SIDEBAR -->
+        <aside id="left-sidebar" class="w-full md:w-[390px] lg:w-[420px] h-full flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-wa-bgDark shrink-0 z-20">
+            
+            <header class="h-16 px-4 bg-[#008069] dark:bg-wa-headerDark text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center text-white shrink-0">
+                        <i class="fa-solid fa-user-group text-[16px]"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="font-extrabold text-[20px] tracking-tight leading-none">FaceToFace</h1>
+                            <span id="firebase-sync-dot" class="w-2 h-2 rounded-full bg-[#25D366]" title="Cloud & Phone Sync Active"></span>
+                        </div>
+                        <p id="header-user-subtitle" class="text-[11px] text-white/80 mt-0.5 truncate max-w-[185px]">Md. Jakir Hossain</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1">
+                    <button onclick="openAddStatusModal()" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center transition" title="Camera / Status">
+                        <i class="fa-solid fa-camera text-[16px]"></i>
+                    </button>
+                    <button onclick="toggleDarkMode()" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center transition" title="Dark / Light Theme">
+                        <i id="theme-icon" class="fa-solid fa-moon text-[16px]"></i>
+                    </button>
+                    <div class="relative">
+                        <button onclick="toggleMainTopMenu()" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center transition" title="More options">
+                            <i class="fa-solid fa-ellipsis-vertical text-[16px]"></i>
+                        </button>
+                        <div id="main-top-menu" class="hidden absolute right-0 top-11 w-52 bg-white dark:bg-wa-headerDark text-gray-800 dark:text-gray-100 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 py-1.5 z-40 text-sm font-medium">
+                            <button onclick="openNewGroupModal(); toggleMainTopMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                                <i class="fa-solid fa-users text-[#008069] w-4"></i> New group
+                            </button>
+                            <button onclick="openAddContactModal(); toggleMainTopMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                                <i class="fa-solid fa-user-plus text-[#008069] w-4"></i> New contact
+                            </button>
+                            <button onclick="openNewCommunityModal(); toggleMainTopMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                                <i class="fa-solid fa-people-group text-[#008069] w-4"></i> New community
+                            </button>
+                            <button onclick="openNewEventModal(); toggleMainTopMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                                <i class="fa-solid fa-calendar-plus text-[#008069] w-4"></i> New event
+                            </button>
+                            <button onclick="openSettingsDrawer(); toggleMainTopMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3 border-t border-gray-100 dark:border-gray-700">
+                                <i class="fa-solid fa-gear text-[#008069] w-4"></i> Settings
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <nav class="grid grid-cols-4 bg-[#008069] dark:bg-wa-headerDark text-white/75 text-xs font-bold uppercase tracking-wide shrink-0">
+                <button onclick="switchLeftTab('chats')" id="tab-chats" class="left-tab py-3 flex items-center justify-center gap-1.5 text-white border-b-[3px] border-white transition">
+                    <span>Chats</span>
+                    <span id="total-unread-badge" class="bg-white text-[#008069] dark:bg-[#25D366] dark:text-gray-900 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">3</span>
+                </button>
+                <button onclick="switchLeftTab('status')" id="tab-status" class="left-tab py-3 flex items-center justify-center gap-1.5 hover:text-white transition">
+                    <span>Updates</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#25D366]"></span>
+                </button>
+                <button onclick="switchLeftTab('calls')" id="tab-calls" class="left-tab py-3 flex items-center justify-center gap-1.5 hover:text-white transition">
+                    <span>Calls</span>
+                </button>
+                <button onclick="switchLeftTab('settings')" id="tab-settings" class="left-tab py-3 flex items-center justify-center gap-1.5 hover:text-white transition">
+                    <span>Settings</span>
+                </button>
+            </nav>
+
+            <div id="search-bar-wrapper" class="p-2.5 bg-white dark:bg-wa-bgDark border-b border-gray-100 dark:border-gray-800 space-y-2">
+                <div class="relative flex items-center">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-gray-400 text-xs"></i>
+                    <input id="sidebar-search" type="text" oninput="handleSidebarSearch(this.value)" placeholder="Search name, mobile number, or message..."
+                           class="w-full bg-[#F0F2F5] dark:bg-wa-headerDark text-sm rounded-full pl-9 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-[#008069] placeholder-gray-500 dark:placeholder-gray-400">
+                </div>
+                <div id="chat-filter-pills" class="flex items-center gap-1.5 text-xs font-semibold">
+                    <button onclick="setChatFilter('all')" id="filter-all" class="px-3 py-1 rounded-full bg-[#D9FDD3] text-[#005C4B] dark:bg-[#005C4B] dark:text-[#D9FDD3]">All</button>
+                    <button onclick="setChatFilter('unread')" id="filter-unread" class="px-3 py-1 rounded-full bg-gray-100 dark:bg-wa-headerDark text-gray-600 dark:text-gray-300">Unread</button>
+                    <button onclick="setChatFilter('groups')" id="filter-groups" class="px-3 py-1 rounded-full bg-gray-100 dark:bg-wa-headerDark text-gray-600 dark:text-gray-300">Groups</button>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto relative">
+                <div id="panel-chats" class="divide-y divide-gray-100 dark:divide-gray-800/60 pb-24"></div>
+
+                <div id="panel-status" class="hidden p-3 space-y-4 pb-24">
+                    <div onclick="openAddStatusModal()" class="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-wa-hoverDark cursor-pointer transition">
+                        <div class="relative">
+                            <img id="my-status-avatar" src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&auto=format&fit=crop&q=80" alt="My Status" class="w-12 h-12 rounded-full object-cover border-2 border-dashed border-[#008069]">
+                            <span class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-[#25D366] text-white flex items-center justify-center text-xs border-2 border-white dark:border-wa-bgDark">
+                                <i class="fa-solid fa-plus"></i>
+                            </span>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-sm">My Status</h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">Tap to add photo or text status update</p>
+                        </div>
+                    </div>
+                    <div class="px-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Recent updates</p>
+                        <div id="status-list" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <div id="panel-calls" class="hidden p-3 space-y-2 pb-24">
+                    <div class="flex items-center justify-between px-2 pb-1">
+                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Recent Audio & Video Calls</span>
+                        <button onclick="clearCallLogs()" class="text-xs text-[#008069] dark:text-[#25D366] font-semibold hover:underline">Clear</button>
+                    </div>
+                    <div id="calls-history-list" class="space-y-1"></div>
+                </div>
+
+                <div id="panel-settings" class="hidden p-3 space-y-3 pb-24">
+                    <div onclick="openProfileModal()" class="flex items-center gap-3.5 p-3 rounded-2xl bg-gray-50 dark:bg-wa-headerDark hover:bg-gray-100 dark:hover:bg-wa-hoverDark cursor-pointer transition border border-gray-200/70 dark:border-gray-700">
+                        <img id="settings-profile-avatar" src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&auto=format&fit=crop&q=80" alt="Profile" class="w-14 h-14 rounded-full object-cover border-2 border-[#008069]">
+                        <div class="flex-1 min-w-0">
+                            <h3 id="settings-profile-name" class="font-bold text-base truncate">Md. Jakir Hossain</h3>
+                            <p id="settings-profile-phone" class="text-xs text-[#008069] dark:text-[#25D366] font-semibold">+880 1700-000000</p>
+                            <p id="settings-profile-about" class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">Available · Using FaceToFace</p>
+                        </div>
+                        <i class="fa-solid fa-pen text-gray-400 text-xs"></i>
+                    </div>
+
+                    <div class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-wa-headerDark rounded-2xl border border-gray-200/70 dark:border-gray-700 overflow-hidden">
+                        <button onclick="openSettingsDetail('account')" class="w-full flex items-center gap-3.5 p-3.5 text-left hover:bg-gray-50 dark:hover:bg-wa-hoverDark transition">
+                            <div class="w-9 h-9 rounded-full bg-[#008069]/10 text-[#008069] dark:text-[#25D366] flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-key"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-sm">Account & Phone Connection</h4>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">Mobile number, auto-connect phone, security</p>
+                            </div>
+                        </button>
+                        <button onclick="openSettingsDetail('privacy')" class="w-full flex items-center gap-3.5 p-3.5 text-left hover:bg-gray-50 dark:hover:bg-wa-hoverDark transition">
+                            <div class="w-9 h-9 rounded-full bg-[#008069]/10 text-[#008069] dark:text-[#25D366] flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-lock"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-sm">Privacy</h4>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">Last seen, read receipts, blocked contacts</p>
+                            </div>
+                        </button>
+                        <button onclick="openSettingsDetail('chats')" class="w-full flex items-center gap-3.5 p-3.5 text-left hover:bg-gray-50 dark:hover:bg-wa-hoverDark transition">
+                            <div class="w-9 h-9 rounded-full bg-[#008069]/10 text-[#008069] dark:text-[#25D366] flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-message"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-sm">Chats & Theme</h4>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">Dark/light theme, chat backup</p>
+                            </div>
+                        </button>
+                        <button onclick="openHelpCenterModal()" class="w-full flex items-center gap-3.5 p-3.5 text-left hover:bg-gray-50 dark:hover:bg-wa-hoverDark transition">
+                            <div class="w-9 h-9 rounded-full bg-[#008069]/10 text-[#008069] dark:text-[#25D366] flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-circle-question"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-sm">Help</h4>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">Install guide, mobile call & contact sync help</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- GREEN ACTION POPUP MENU (MATCHING SCREENSHOT ICON) -->
+                <div id="fab-action-menu" class="hidden fixed md:absolute bottom-24 right-5 w-64 bg-white dark:bg-wa-headerDark rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 py-2 z-40 text-sm font-semibold">
+                    <button onclick="openNewGroupModal(); closeFabMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-full bg-[#008069]/15 text-[#008069] dark:text-[#25D366] flex items-center justify-center">
+                            <i class="fa-solid fa-users"></i>
+                        </span>
+                        <span>New group</span>
+                    </button>
+
+                    <button onclick="openAddContactModal(); closeFabMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-full bg-[#008069]/15 text-[#008069] dark:text-[#25D366] flex items-center justify-center">
+                            <i class="fa-solid fa-user-plus"></i>
+                        </span>
+                        <span>New contact</span>
+                    </button>
+
+                    <button onclick="openNewCommunityModal(); closeFabMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-full bg-[#008069]/15 text-[#008069] dark:text-[#25D366] flex items-center justify-center">
+                            <i class="fa-solid fa-people-group"></i>
+                        </span>
+                        <span>New community</span>
+                    </button>
+
+                    <button onclick="openNewEventModal(); closeFabMenu();" class="w-full px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-full bg-[#008069]/15 text-[#008069] dark:text-[#25D366] flex items-center justify-center">
+                            <i class="fa-solid fa-calendar-plus"></i>
+                        </span>
+                        <span>New event</span>
+                    </button>
+
+                    <div class="px-4 pt-2 pb-1 border-t border-gray-100 dark:border-gray-700 mt-1 flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">Contacts on FaceToFace</span>
+                        <button onclick="importDeviceContacts(); closeFabMenu();" class="text-[11px] font-bold text-[#008069] dark:text-[#25D366] hover:underline">
+                            Sync Phone
+                        </button>
+                    </div>
+
+                    <div id="fab-contacts-on-wa" class="max-h-44 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800"></div>
+                </div>
+
+                <!-- FLOATING GREEN BUTTON (MATCHING SCREENSHOT) -->
+                <button onclick="toggleFabMenu()" class="fixed md:absolute bottom-5 right-5 w-14 h-14 rounded-2xl bg-[#008069] hover:bg-[#006a57] text-white shadow-xl shadow-[#008069]/35 flex items-center justify-center text-xl z-30 transition active:scale-95" title="New Group, Contact, Community, Event & Contacts">
+                    <i class="fa-solid fa-comment-medical"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- RIGHT CHAT PANE -->
+        <main id="chat-main-pane" class="hidden md:flex flex-1 h-full flex-col bg-wa-chatBg dark:bg-wa-chatDark relative min-w-0">
+            <div id="empty-chat-placeholder" class="hidden flex-1 flex-col items-center justify-center p-8 text-center bg-[#F8F9FA] dark:bg-wa-bgDark border-b-4 border-[#008069]">
+                <div class="w-20 h-20 rounded-full bg-[#008069] flex items-center justify-center text-white text-3xl shadow-xl shadow-[#008069]/25 mb-5">
+                    <i class="fa-solid fa-user-group"></i>
+                </div>
+                <h2 class="text-2xl font-extrabold">FaceToFace Messenger</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400 max-w-md mt-2">
+                    Select a contact or group to chat, send events, or place a direct mobile/HD call.
+                </p>
+            </div>
+
+            <div id="active-chat-container" class="flex-1 flex flex-col h-full overflow-hidden">
+                <header class="h-16 px-3 sm:px-4 bg-[#008069] md:bg-white dark:bg-wa-headerDark text-white md:text-gray-900 md:dark:text-white border-b border-gray-200 dark:border-gray-800 flex items-center justify-between shrink-0 z-10">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <button onclick="closeMobileChat()" class="md:hidden w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                        <div class="relative shrink-0 cursor-pointer" onclick="openContactInfoModal()">
+                            <img id="active-peer-avatar" src="" alt="Peer" class="w-10 h-10 rounded-full object-cover border border-white/30">
+                            <span id="active-peer-online-dot" class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#25D366] border-2 border-[#008069] md:border-white dark:border-wa-headerDark"></span>
+                        </div>
+                        <div class="min-w-0 cursor-pointer" onclick="openContactInfoModal()">
+                            <div class="flex items-center gap-1.5">
+                                <h2 id="active-peer-name" class="font-bold text-[15px] sm:text-base truncate">Contact Name</h2>
+                                <i id="active-peer-verified" class="fa-solid fa-circle-check text-white md:text-[#008069] dark:text-[#25D366] text-xs shrink-0"></i>
+                            </div>
+                            <p id="active-peer-status" class="text-xs text-white/85 md:text-gray-500 md:dark:text-gray-400 font-medium truncate">Online</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                        <button onclick="initiateCall('video')" class="w-10 h-10 rounded-full hover:bg-white/15 md:hover:bg-gray-100 md:dark:hover:bg-wa-hoverDark flex items-center justify-center transition active:scale-95" title="Video Call">
+                            <i class="fa-solid fa-video text-[17px]"></i>
+                        </button>
+                        <button onclick="callPeerMobileNumber()" class="w-10 h-10 rounded-full hover:bg-white/15 md:hover:bg-gray-100 md:dark:hover:bg-wa-hoverDark flex items-center justify-center transition active:scale-95" title="Call Mobile Number">
+                            <i class="fa-solid fa-phone text-[16px]"></i>
+                        </button>
+                        <div class="relative">
+                            <button onclick="toggleChatOptionsMenu()" class="w-9 h-9 rounded-full hover:bg-white/15 md:hover:bg-gray-100 md:dark:hover:bg-wa-hoverDark flex items-center justify-center transition">
+                                <i class="fa-solid fa-ellipsis-vertical"></i>
+                            </button>
+                            <div id="chat-options-menu" class="hidden absolute right-0 top-11 w-48 bg-white dark:bg-wa-headerDark text-gray-800 dark:text-gray-100 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 py-1.5 z-30 text-sm">
+                                <button onclick="openContactInfoModal(); toggleChatOptionsMenu();" class="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-2.5">
+                                    <i class="fa-solid fa-user text-[#008069]"></i> View contact
+                                </button>
+                                <button onclick="openNewEventModal(); toggleChatOptionsMenu();" class="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-2.5">
+                                    <i class="fa-solid fa-calendar-plus text-[#008069]"></i> Send event
+                                </button>
+                                <button onclick="toggleBlockCurrentPeer(); toggleChatOptionsMenu();" class="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center gap-2.5">
+                                    <i class="fa-solid fa-ban text-amber-500"></i> <span id="block-peer-label">Block contact</span>
+                                </button>
+                                <button onclick="clearCurrentChat(); toggleChatOptionsMenu();" class="w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-wa-hoverDark text-red-500 flex items-center gap-2.5">
+                                    <i class="fa-solid fa-trash"></i> Clear chat
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div id="messages-container" class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-2 chat-wallpaper"></div>
+
+                <div id="reply-preview-bar" class="hidden bg-white dark:bg-wa-headerDark border-t border-gray-200 dark:border-gray-700 px-4 py-2 flex items-center justify-between shrink-0">
+                    <div class="border-l-4 border-[#008069] pl-2.5 min-w-0">
+                        <p id="reply-preview-sender" class="text-xs font-bold text-[#008069] dark:text-[#25D366]">Replying to</p>
+                        <p id="reply-preview-text" class="text-xs text-gray-500 dark:text-gray-400 truncate"></p>
+                    </div>
+                    <button onclick="cancelReply()" class="text-gray-400 hover:text-gray-600 p-1">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div id="emoji-sticker-drawer" class="hidden bg-white dark:bg-wa-headerDark border-t border-gray-200 dark:border-gray-800 p-3 space-y-2.5 shrink-0">
+                    <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-1.5">
+                        <span class="text-xs font-bold text-[#008069] dark:text-[#25D366]">Emojis & Stickers</span>
+                        <button onclick="toggleEmojiStickerDrawer(false)" class="text-gray-400 hover:text-gray-600 text-xs">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2.5 overflow-x-auto pb-1 text-2xl">
+                        <button onclick="insertEmoji('😊')" class="hover:scale-125 transition">😊</button>
+                        <button onclick="insertEmoji('❤️')" class="hover:scale-125 transition">❤️</button>
+                        <button onclick="insertEmoji('😂')" class="hover:scale-125 transition">😂</button>
+                        <button onclick="insertEmoji('👍')" class="hover:scale-125 transition">👍</button>
+                        <button onclick="insertEmoji('🙏')" class="hover:scale-125 transition">🙏</button>
+                        <button onclick="insertEmoji('🔥')" class="hover:scale-125 transition">🔥</button>
+                        <button onclick="insertEmoji('🎉')" class="hover:scale-125 transition">🎉</button>
+                        <button onclick="insertEmoji('🤲')" class="hover:scale-125 transition">🤲</button>
+                    </div>
+                </div>
+
+                <div id="voice-recording-bar" class="hidden bg-red-50 dark:bg-red-950/60 border-t border-red-200 dark:border-red-900 px-4 py-3 flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-3">
+                        <span class="w-3 h-3 rounded-full bg-red-500 animate-ping"></span>
+                        <span class="text-sm font-bold text-red-600 dark:text-red-400">Recording Audio... <span id="voice-rec-timer" class="font-mono">0:00</span></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="cancelVoiceRecording()" class="px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 dark:text-gray-300">Cancel</button>
+                        <button onclick="sendVoiceNote()" class="px-4 py-1.5 rounded-full bg-[#008069] text-white text-xs font-bold flex items-center gap-1.5 shadow">
+                            <i class="fa-solid fa-paper-plane"></i> Send
+                        </button>
+                    </div>
+                </div>
+
+                <footer id="chat-input-footer" class="p-2 sm:px-3.5 sm:py-2.5 bg-transparent flex items-center gap-2 shrink-0 chat-wallpaper">
+                    <div class="flex-1 bg-white dark:bg-wa-headerDark rounded-full px-2 py-1 flex items-center gap-1 shadow-2xs border border-gray-200/60 dark:border-gray-700/60">
+                        <button type="button" onclick="toggleEmojiStickerDrawer()" class="w-9 h-9 rounded-full hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center justify-center text-gray-500 dark:text-gray-300 shrink-0">
+                            <i class="fa-regular fa-face-smile text-xl"></i>
+                        </button>
+                        <form onsubmit="handleSendMessage(event)" class="flex-1 flex items-center">
+                            <input id="message-input" type="text" oninput="updateSendMicButton()" placeholder="Message" autocomplete="off"
+                                   class="w-full bg-transparent text-sm sm:text-[15px] px-2 py-1.5 focus:outline-none placeholder-gray-500 dark:placeholder-gray-400">
+                        </form>
+                        <label class="w-9 h-9 rounded-full hover:bg-gray-100 dark:hover:bg-wa-hoverDark flex items-center justify-center text-gray-500 dark:text-gray-300 shrink-0 cursor-pointer" title="Send Photo">
+                            <i class="fa-solid fa-paperclip text-base"></i>
+                            <input type="file" accept="image/*" class="hidden" onchange="handleChatPhotoUpload(event)">
+                        </label>
+                    </div>
+                    <button id="send-or-mic-btn" type="button" onclick="handleSendOrMicClick()" class="w-12 h-12 rounded-full bg-[#008069] hover:bg-[#006a57] text-white flex items-center justify-center shadow-md transition active:scale-95 shrink-0">
+                        <i id="send-or-mic-icon" class="fa-solid fa-microphone text-base"></i>
+                    </button>
+                </footer>
+            </div>
+        </main>
+    </div>
+
+    <!-- CALL OVERLAY -->
+    <div id="call-overlay" class="hidden fixed inset-0 z-50 bg-[#0B141A] text-white flex-col justify-between overflow-hidden">
+        <header class="relative z-20 px-4 sm:px-6 pt-5 flex items-center justify-between">
+            <div class="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-1.5 rounded-full">
+                <i class="fa-solid fa-lock text-[#25D366] text-xs"></i>
+                <span class="text-xs font-semibold">End-to-end encrypted</span>
+            </div>
+            <div class="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-1.5 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-[#25D366] animate-pulse"></span>
+                <span id="call-live-timer" class="font-mono text-xs sm:text-sm font-bold">Calling...</span>
+            </div>
+        </header>
+
+        <div class="relative z-10 flex flex-col items-center justify-center text-center px-4 my-auto">
+            <div class="relative mb-5">
+                <div class="absolute -inset-3 rounded-full bg-[#25D366]/30 animate-pulse-ring"></div>
+                <img id="call-peer-avatar" src="" alt="Caller" class="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full object-cover border-4 border-white/20 shadow-2xl">
+            </div>
+            <h2 id="call-peer-name" class="text-2xl sm:text-3xl font-extrabold">Peer Name</h2>
+            <p id="call-peer-phone-display" class="text-xs text-white/75 mt-0.5"></p>
+            <p id="call-type-label" class="text-sm text-[#25D366] mt-1 font-medium">FaceToFace Video Call</p>
+        </div>
+
+        <div id="call-pip-box" style="top: 80px; right: 20px;" class="fixed z-30 w-28 sm:w-40 aspect-[3/4] sm:aspect-video rounded-2xl overflow-hidden bg-zinc-900 border-2 border-white/25 shadow-2xl">
+            <video id="call-local-video" autoplay playsinline muted class="w-full h-full object-cover mirror-video hidden"></video>
+            <div id="call-pip-fallback" class="w-full h-full flex flex-col items-center justify-center bg-zinc-800">
+                <img id="call-self-avatar" src="" alt="You" class="w-11 h-11 rounded-full object-cover border-2 border-[#25D366]">
+                <span class="text-[10px] text-gray-300 mt-1">You</span>
+            </div>
+        </div>
+
+        <footer class="relative z-30 pb-8 px-4 flex justify-center">
+            <div class="bg-[#202C33]/95 backdrop-blur-xl border border-white/10 px-5 py-3 rounded-full flex items-center gap-3 sm:gap-4 shadow-2xl">
+                <button id="call-mic-btn" onclick="toggleCallMic()" class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-lg transition">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+                <button id="call-cam-btn" onclick="toggleCallCam()" class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-lg transition">
+                    <i class="fa-solid fa-video"></i>
+                </button>
+                <button onclick="endActiveCall()" class="w-14 h-12 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold flex items-center justify-center shadow-lg transition active:scale-95">
+                    <i class="fa-solid fa-phone-slash text-lg"></i>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- NEW CONTACT / GROUP MODAL -->
+    <div id="new-contact-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-wa-headerDark w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="new-contact-modal-title" class="font-extrabold text-lg text-[#008069] dark:text-[#25D366]">New Contact</h3>
+                <button onclick="closeAddContactModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-wa-hoverDark flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Full Name</label>
+                    <input id="new-peer-name" type="text" placeholder="e.g., Tanvir Ahmed"
+                           class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Mobile Number</label>
+                    <input id="new-peer-phone" type="tel" placeholder="e.g., +880 18XX-XXXXXX"
+                           class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Type</label>
+                    <select id="new-peer-type" class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none">
+                        <option value="contact">Individual Contact</option>
+                        <option value="group">New Group</option>
+                        <option value="community">New Community</option>
+                    </select>
+                </div>
+                <button onclick="createNewConversation()" class="w-full py-2.5 rounded-full bg-[#008069] hover:bg-[#006a57] text-white font-bold text-sm transition">
+                    Save & Open Chat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NEW EVENT MODAL -->
+    <div id="new-event-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-wa-headerDark w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-lg text-[#008069] dark:text-[#25D366]">New Event</h3>
+                <button onclick="closeNewEventModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-wa-hoverDark flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Event Name</label>
+                    <input id="event-title-input" type="text" placeholder="e.g., Team Meeting / Family Gathering"
+                           class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Date & Time</label>
+                    <input id="event-datetime-input" type="datetime-local"
+                           class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Location / Details</label>
+                    <input id="event-note-input" type="text" placeholder="e.g., Munshiganj / Online Call"
+                           class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#008069]">
+                </div>
+                <button onclick="createAndSendEvent()" class="w-full py-2.5 rounded-full bg-[#008069] hover:bg-[#006a57] text-white font-bold text-sm transition">
+                    Create & Send Event
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFILE, CONTACT INFO, SETTINGS & STATUS MODALS -->
+    <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-wa-headerDark w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-lg">Profile</h3>
+                <button onclick="closeProfileModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-wa-hoverDark flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Name</label>
+                    <input id="profile-name-input" type="text" class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2 text-sm focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Mobile Number</label>
+                    <input id="profile-phone-input" type="tel" class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2 text-sm focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">About</label>
+                    <input id="profile-about-input" type="text" class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2 text-sm focus:outline-none">
+                </div>
+                <button onclick="saveUserProfile()" class="w-full py-2.5 rounded-full bg-[#008069] text-white font-bold text-sm">Save Profile</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="contact-info-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-wa-headerDark w-full max-w-sm rounded-2xl p-5 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4 text-center">
+            <div class="flex justify-end">
+                <button onclick="closeContactInfoModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-wa-hoverDark flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <img id="info-peer-avatar" src="" alt="Peer" class="w-24 h-24 rounded-full object-cover mx-auto border-2 border-[#008069]">
+            <div>
+                <h3 id="info-peer-name" class="font-extrabold text-xl">Name</h3>
+                <p id="info-peer-phone" class="text-sm text-[#008069] dark:text-[#25D366] font-semibold mt-0.5">+880 17XX-XXXXXX</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+                <button onclick="closeContactInfoModal(); callPeerMobileNumber();" class="py-2.5 rounded-xl bg-[#008069]/10 text-[#008069] dark:text-[#25D366] font-bold text-xs flex flex-col items-center gap-1">
+                    <i class="fa-solid fa-phone text-base"></i> Call Number
+                </button>
+                <button onclick="closeContactInfoModal(); initiateCall('video');" class="py-2.5 rounded-xl bg-[#008069]/10 text-[#008069] dark:text-[#25D366] font-bold text-xs flex flex-col items-center gap-1">
+                    <i class="fa-solid fa-video text-base"></i> Video Call
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="settings-detail-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-wa-headerDark w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
+                <h3 id="settings-detail-title" class="font-extrabold text-lg text-[#008069] dark:text-[#25D366]">Settings</h3>
+                <button onclick="closeSettingsDetail()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-wa-hoverDark flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="settings-detail-body" class="space-y-3 text-sm"></div>
+        </div>
+    </div>
+
+    <div id="help-center-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-wa-headerDark w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 dark:border-gray-700 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
+                <h3 class="font-extrabold text-lg text-[#008069] dark:text-[#25D366]">FaceToFace Help</h3>
+                <button onclick="closeHelpCenterModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-wa-hoverDark flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm leading-relaxed">
+                <div class="p-3 rounded-xl bg-gray-50 dark:bg-wa-bgDark">
+                    <h4 class="font-bold text-[#008069] dark:text-[#25D366] mb-1">সবুজ আইকনের মেনু</h4>
+                    <p class="text-gray-600 dark:text-gray-300">নিচের সবুজ আইকনে চাপলে <b>New group</b>, <b>New contact</b>, <b>New community</b>, <b>New event</b> এবং <b>Contacts on FaceToFace</b> লিস্ট আসবে।</p>
+                </div>
+                <div class="p-3 rounded-xl bg-gray-50 dark:bg-wa-bgDark">
+                    <h4 class="font-bold text-[#008069] dark:text-[#25D366] mb-1">মোবাইল নম্বর দিয়ে কল ও কানেক্ট</h4>
+                    <p class="text-gray-600 dark:text-gray-300">অ্যাপ ইনস্টল হলে আপনার নাম ও নম্বর সেভ থাকে এবং কন্টাক্টের ফোন আইকনে চাপলে মোবাইল নম্বর নিয়ে সরাসরি কল হয়।</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="add-status-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-wa-headerDark w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-lg">Post Status Update</h3>
+                <button onclick="closeAddStatusModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-wa-hoverDark flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <input id="status-url-input" type="url" value="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&auto=format&fit=crop&q=80"
+                       class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3 py-2 text-sm">
+                <input id="status-caption-input" type="text" placeholder="Add a caption..."
+                       class="w-full bg-gray-100 dark:bg-wa-bgDark rounded-xl px-3.5 py-2 text-sm">
+                <button onclick="publishNewStatus()" class="w-full py-2.5 rounded-full bg-[#008069] text-white font-bold text-sm">Share Status</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-viewer-modal" class="hidden fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
+        <div class="relative w-full max-w-sm h-[80vh] bg-zinc-900 rounded-3xl overflow-hidden flex flex-col justify-between">
+            <div class="p-3.5 z-10 bg-gradient-to-b from-black/80 to-transparent">
+                <div class="w-full h-1 bg-white/30 rounded-full overflow-hidden mb-3">
+                    <div id="status-progress-bar" class="h-full bg-[#25D366] w-0 transition-all duration-100"></div>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <img id="viewer-status-avatar" src="" alt="Author" class="w-9 h-9 rounded-full object-cover border-2 border-[#25D366]">
+                        <div>
+                            <p id="viewer-status-author" class="text-white text-sm font-bold"></p>
+                            <p id="viewer-status-time" class="text-white/70 text-[11px]"></p>
+                        </div>
+                    </div>
+                    <button onclick="closeStatusViewer()" class="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <img id="viewer-status-image" src="" alt="Status" class="absolute inset-0 w-full h-full object-cover">
+            <div class="relative z-10 p-5 bg-gradient-to-t from-black/85 to-transparent text-center">
+                <p id="viewer-status-caption" class="text-white font-semibold text-base"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const FIREBASE_DB_URL = 'https://facetoface-d5baf-default-rtdb.asia-southeast1.firebasedatabase.app';
+        const STORAGE_KEY = 'facetoface_wa_clone_v3';
+        let deferredInstallPrompt = null;
+
+        const DEFAULT_USER = {
+            id: 'user_me',
+            name: 'Md. Jakir Hossain',
+            phone: '+880 1700-000000',
+            about: 'Available · Using FaceToFace',
+            avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=250&auto=format&fit=crop&q=80',
+            onboarded: false
+        };
+
+        const DEFAULT_CONVERSATIONS = [
+            {
+                id: 'chat_apon',
+                name: 'Md Jahirul Islam Apon',
+                phone: '+880 1712-345678',
+                avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
+                online: true, verified: true, isGroup: false, blocked: false, unread: 2, lastTime: '8:05 PM',
+                messages: [
+                    { id: 'm1', sender: 'peer', type: 'text', text: 'Assalamu Alaikum Jakir bhai!', time: '8:02 PM', starred: false },
+                    { id: 'm2', sender: 'me', type: 'text', text: 'Walaikum Assalam Apon!', time: '8:04 PM', starred: false }
+                ]
+            },
+            {
+                id: 'chat_family',
+                name: 'FaceToFace Official Group',
+                phone: '+880 1700-112233',
+                avatar: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=200&auto=format&fit=crop&q=80',
+                online: true, verified: true, isGroup: true, blocked: false, unread: 1, lastTime: '7:30 PM',
+                messages: [
+                    { id: 'mg1', sender: 'peer', senderName: 'Riyaj Ahmed', type: 'text', text: 'Welcome to FaceToFace Group! 🎉', time: '7:30 PM', starred: false }
+                ]
+            },
+            {
+                id: 'chat_riyaj',
+                name: 'Riyaj Ahmed',
+                phone: '+880 1819-223344',
+                avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80',
+                online: true, verified: false, isGroup: false, blocked: false, unread: 0, lastTime: 'Yesterday',
+                messages: [
+                    { id: 'mr1', sender: 'me', type: 'text', text: 'Kal sokale kotha hobe bhai.', time: 'Yesterday', starred: false }
+                ]
+            }
+        ];
+
+        const DEFAULT_STATUSES = [
+            {
+                id: 'st_1',
+                author: 'Md Jahirul Islam Apon',
+                avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+                image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=700&auto=format&fit=crop&q=80',
+                caption: 'FaceToFace HD Messenger 🚀',
+                time: '25 mins ago'
+            }
+        ];
+
+        const DEFAULT_CALL_LOGS = [
+            { id: 'cl_1', name: 'Md Jahirul Islam Apon', phone: '+880 1712-345678', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80', type: 'mobile', direction: 'outgoing', time: 'Today, 6:45 PM', duration: '04:18' }
+        ];
+
+        let state = loadState();
+        let activeChatId = state.conversations[0]?.id || null;
+        let searchQuery = '';
+        let chatFilter = 'all';
+        let replyingTo = null;
+        let voiceRecInterval = null;
+        let voiceRecSeconds = 0;
+        let statusViewerTimer = null;
+
+        let callState = {
+            active: false, type: 'video', peer: null, micOn: true, camOn: true,
+            facingMode: 'user', stream: null, seconds: 0, timer: null
+        };
+
+        // INSTALL EVENT FOR MOBILE APP / PWA
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            document.getElementById('install-pwa-btn').classList.remove('hidden');
+            document.getElementById('app-install-banner').classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            showToast('FaceToFace Installed & Connected to Phone!');
+            document.getElementById('app-install-banner').classList.add('hidden');
+            autoConnectMobileOnInstall();
+        });
+
+        function triggerAppInstall() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                deferredInstallPrompt.userChoice.then(() => {
+                    deferredInstallPrompt = null;
+                });
+            }
+        }
+
+        function autoConnectMobileOnInstall() {
+            if (!state.user.phone || state.user.phone === '+880 1700-000000') {
+                const ob = document.getElementById('onboarding-screen');
+                ob.classList.remove('hidden');
+                ob.classList.add('flex');
+            } else {
+                showToast(`Connected: ${state.user.phone}`);
+            }
+        }
+
+        function loadState() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+                if (saved && saved.user && Array.isArray(saved.conversations)) return saved;
+            } catch (e) {}
+            return {
+                darkMode: false,
+                privacy: { lastSeen: true, readReceipts: true },
+                user: { ...DEFAULT_USER },
+                conversations: [...DEFAULT_CONVERSATIONS],
+                statuses: [...DEFAULT_STATUSES],
+                callLogs: [...DEFAULT_CALL_LOGS]
+            };
+        }
+
+        function saveState(pushCloud = true) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                if (pushCloud) {
+                    fetch(`${FIREBASE_DB_URL}/f2f_wa_live.json`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ conversations: state.conversations, updatedAt: Date.now() })
+                    }).catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            applyTheme();
+            if (!state.user.onboarded) {
+                document.getElementById('setup-name-input').value = state.user.name;
+                document.getElementById('setup-phone-input').value = state.user.phone;
+                const ob = document.getElementById('onboarding-screen');
+                ob.classList.remove('hidden');
+                ob.classList.add('flex');
+            } else if (window.matchMedia('(display-mode: standalone)').matches) {
+                document.getElementById('app-install-banner').classList.remove('hidden');
+            }
+            syncUserUI();
+            renderAll();
+            if (activeChatId) openConversation(activeChatId, false);
+        });
+
+        function completeOnboarding() {
+            const name = document.getElementById('setup-name-input').value.trim();
+            const phone = document.getElementById('setup-phone-input').value.trim();
+            const about = document.getElementById('setup-about-input').value.trim();
+            if (!name || !phone) {
+                showToast('Please enter Name & Mobile Number');
+                return;
+            }
+            state.user.name = name;
+            state.user.phone = phone;
+            state.user.about = about || 'Available · Using FaceToFace';
+            state.user.onboarded = true;
+            saveState();
+            syncUserUI();
+            const ob = document.getElementById('onboarding-screen');
+            ob.classList.add('hidden');
+            ob.classList.remove('flex');
+            showToast(`Phone connected with ${phone}`);
+        }
+
+        function syncUserUI() {
+            document.getElementById('header-user-subtitle').textContent = `${state.user.name} · ${state.user.phone}`;
+            document.getElementById('my-status-avatar').src = state.user.avatar;
+            document.getElementById('call-self-avatar').src = state.user.avatar;
+            document.getElementById('settings-profile-avatar').src = state.user.avatar;
+            document.getElementById('settings-profile-name').textContent = state.user.name;
+            document.getElementById('settings-profile-phone').textContent = state.user.phone;
+            document.getElementById('settings-profile-about').textContent = state.user.about;
+        }
+
+        function renderAll() {
+            renderChatsList();
+            renderFabContactsList();
+            renderStatusList();
+            renderCallLogs();
+            renderActiveMessages();
+            updateUnreadBadge();
+        }
+
+        function applyTheme() {
+            document.documentElement.classList.toggle('dark', state.darkMode);
+            const icon = document.getElementById('theme-icon');
+            if (icon) icon.className = state.darkMode ? 'fa-solid fa-sun text-amber-300 text-[16px]' : 'fa-solid fa-moon text-[16px]';
+        }
+
+        function toggleDarkMode() {
+            state.darkMode = !state.darkMode;
+            applyTheme();
+            saveState(false);
+        }
+
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'bg-gray-900/95 dark:bg-white/95 text-white dark:text-gray-900 px-4 py-2.5 rounded-full text-xs font-bold shadow-xl transition-all duration-300';
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2500);
+        }
+
+        // FAB MENU WITH NEW GROUP, NEW CONTACT, NEW COMMUNITY, NEW EVENT & CONTACTS ON FACETOFACE
+        function toggleFabMenu() {
+            const menu = document.getElementById('fab-action-menu');
+            renderFabContactsList();
+            menu.classList.toggle('hidden');
+        }
+
+        function closeFabMenu() {
+            document.getElementById('fab-action-menu').classList.add('hidden');
+        }
+
+        function renderFabContactsList() {
+            const box = document.getElementById('fab-contacts-on-wa');
+            if (!box) return;
+            box.innerHTML = state.conversations.map(c => `
+                <div class="flex items-center justify-between px-3.5 py-2 hover:bg-gray-50 dark:hover:bg-wa-hoverDark gap-2">
+                    <div onclick="openConversation('${c.id}'); closeFabMenu();" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                        <img src="${c.avatar}" alt="${escapeHTML(c.name)}" class="w-8 h-8 rounded-full object-cover shrink-0">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold truncate">${escapeHTML(c.name)}</p>
+                            <p class="text-[10px] text-gray-500 truncate">${escapeHTML(c.phone || '')}</p>
+                        </div>
+                    </div>
+                    <button onclick="callSpecificNumber('${escapeHTML(c.phone || '')}', '${escapeHTML(c.name)}')" class="w-8 h-8 rounded-full bg-[#25D366]/15 text-[#008069] dark:text-[#25D366] flex items-center justify-center shrink-0" title="Call mobile number">
+                        <i class="fa-solid fa-phone text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        async function importDeviceContacts() {
+            if ('contacts' in navigator && 'select' in navigator.contacts) {
+                try {
+                    const selected = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+                    if (selected && selected.length) {
+                        selected.forEach(ct => {
+                            const name = ct.name?.[0] || 'Mobile Contact';
+                            const phone = ct.tel?.[0] || '';
+                            if (phone) {
+                                state.conversations.unshift({
+                                    id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                                    name, phone,
+                                    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+                                    online: true, verified: false, isGroup: false, blocked: false, unread: 0, lastTime: 'Now',
+                                    messages: []
+                                });
+                            }
+                        });
+                        saveState();
+                        renderAll();
+                        showToast(`${selected.length} phone contacts connected!`);
+                        return;
+                    }
+                } catch (e) {}
+            }
+            openAddContactModal();
+            showToast('Add or paste mobile contact number');
+        }
+
+        function switchLeftTab(tab) {
+            ['chats', 'status', 'calls', 'settings'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const panel = document.getElementById(`panel-${t}`);
+                if (t === tab) {
+                    btn.className = 'left-tab py-3 flex items-center justify-center gap-1.5 text-white border-b-[3px] border-white transition';
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = 'left-tab py-3 flex items-center justify-center gap-1.5 text-white/75 hover:text-white transition';
+                    panel.classList.add('hidden');
+                }
+            });
+            document.getElementById('chat-filter-pills').classList.toggle('hidden', tab !== 'chats');
+            document.getElementById('search-bar-wrapper').classList.toggle('hidden', tab === 'settings');
+        }
+
+        function openSettingsDrawer() { switchLeftTab('settings'); closeMobileChat(); }
+
+        function setChatFilter(filter) {
+            chatFilter = filter;
+            ['all', 'unread', 'groups'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                btn.className = f === filter
+                    ? 'px-3 py-1 rounded-full bg-[#D9FDD3] text-[#005C4B] dark:bg-[#005C4B] dark:text-[#D9FDD3]'
+                    : 'px-3 py-1 rounded-full bg-gray-100 dark:bg-wa-headerDark text-gray-600 dark:text-gray-300';
+            });
+            renderChatsList();
+        }
+
+        function handleSidebarSearch(val) { searchQuery = val.trim().toLowerCase(); renderChatsList(); }
+        function toggleMainTopMenu() { document.getElementById('main-top-menu').classList.toggle('hidden'); }
+
+        function updateUnreadBadge() {
+            const total = state.conversations.reduce((acc, c) => acc + (c.unread || 0), 0);
+            const badge = document.getElementById('total-unread-badge');
+            badge.textContent = total;
+            badge.classList.toggle('hidden', total === 0);
+        }
+
+        function renderChatsList() {
+            const container = document.getElementById('panel-chats');
+            let filtered = state.conversations.filter(c =>
+                c.name.toLowerCase().includes(searchQuery) ||
+                (c.phone || '').toLowerCase().includes(searchQuery) ||
+                c.messages.some(m => (m.text || '').toLowerCase().includes(searchQuery))
+            );
+            if (chatFilter === 'unread') filtered = filtered.filter(c => c.unread > 0);
+            if (chatFilter === 'groups') filtered = filtered.filter(c => c.isGroup);
+
+            container.innerHTML = filtered.map(chat => {
+                const lastMsg = chat.messages[chat.messages.length - 1];
+                let preview = chat.phone || 'Tap to chat';
+                if (lastMsg) {
+                    if (lastMsg.type === 'photo') preview = '📷 Photo';
+                    else if (lastMsg.type === 'voice') preview = `🎤 Voice message (${lastMsg.duration || '0:04'})`;
+                    else if (lastMsg.type === 'event') preview = `📅 Event: ${lastMsg.eventTitle}`;
+                    else preview = (lastMsg.sender === 'me' ? '✓✓ ' : '') + lastMsg.text;
+                }
+                const isActive = chat.id === activeChatId;
+                return `
+                    <div class="flex items-center justify-between px-3.5 py-3 transition ${isActive ? 'bg-[#008069]/10 dark:bg-wa-hoverDark' : 'hover:bg-gray-50 dark:hover:bg-wa-hoverDark/60'}">
+                        <div onclick="openConversation('${chat.id}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+                            <div class="relative shrink-0">
+                                <img src="${chat.avatar}" alt="${escapeHTML(chat.name)}" class="w-12 h-12 rounded-full object-cover">
+                                ${chat.online ? '<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-[#25D366] border-2 border-white dark:border-wa-bgDark"></span>' : ''}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-bold text-[15px] truncate">${escapeHTML(chat.name)}</h3>
+                                    <span class="text-[11px] ${chat.unread > 0 ? 'text-[#25D366] font-bold' : 'text-gray-400'} shrink-0">${chat.lastTime || ''}</span>
+                                </div>
+                                <div class="flex items-center justify-between mt-0.5 gap-2">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate">${escapeHTML(preview)}</p>
+                                    ${chat.unread > 0 ? `<span class="bg-[#25D366] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">${chat.unread}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        ${chat.phone ? `<button onclick="callSpecificNumber('${escapeHTML(chat.phone)}', '${escapeHTML(chat.name)}')" class="ml-2 w-9 h-9 rounded-full hover:bg-[#008069]/10 text-[#008069] dark:text-[#25D366] flex items-center justify-center shrink-0" title="Call ${escapeHTML(chat.phone)}"><i class="fa-solid fa-phone text-xs"></i></button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openConversation(chatId, mobileSlide = true) {
+            activeChatId = chatId;
+            const chat = state.conversations.find(c => c.id === chatId);
+            if (!chat) return;
+            chat.unread = 0;
+            updateUnreadBadge();
+            renderChatsList();
+
+            document.getElementById('empty-chat-placeholder').classList.add('hidden');
+            document.getElementById('active-chat-container').classList.remove('hidden');
+
+            document.getElementById('active-peer-avatar').src = chat.avatar;
+            document.getElementById('active-peer-name').textContent = chat.name;
+            document.getElementById('active-peer-verified').classList.toggle('hidden', !chat.verified);
+            document.getElementById('active-peer-online-dot').classList.toggle('hidden', !chat.online);
+            document.getElementById('active-peer-status').textContent = chat.blocked ? 'Blocked' : (chat.phone || 'online');
+            document.getElementById('block-peer-label').textContent = chat.blocked ? 'Unblock contact' : 'Block contact';
+
+            if (mobileSlide && window.innerWidth < 768) {
+                document.getElementById('left-sidebar').classList.add('hidden');
+                document.getElementById('chat-main-pane').classList.remove('hidden');
+                document.getElementById('chat-main-pane').classList.add('flex');
+            }
+            renderActiveMessages();
+        }
+
+        function closeMobileChat() {
+            document.getElementById('chat-main-pane').classList.add('hidden');
+            document.getElementById('chat-main-pane').classList.remove('flex');
+            document.getElementById('left-sidebar').classList.remove('hidden');
+        }
+
+        function renderActiveMessages() {
+            const container = document.getElementById('messages-container');
+            const chat = state.conversations.find(c => c.id === activeChatId);
+            if (!chat) return;
+
+            const html = chat.messages.map(m => {
+                const isMe = m.sender === 'me';
+                let bodyContent = '';
+                if (m.type === 'photo') {
+                    bodyContent = `<img src="${m.image}" alt="Photo" class="rounded-xl max-h-64 w-auto object-cover mb-1">`;
+                } else if (m.type === 'voice') {
+                    bodyContent = `<div class="flex items-center gap-2 py-1 text-xs font-bold"><i class="fa-solid fa-microphone text-[#008069]"></i> Voice message (${m.duration || '0:04'})</div>`;
+                } else if (m.type === 'event') {
+                    bodyContent = `
+                        <div class="p-2.5 rounded-xl bg-black/5 dark:bg-black/20 border-l-4 border-[#008069] space-y-1">
+                            <p class="text-xs font-extrabold text-[#008069] dark:text-[#25D366]"><i class="fa-solid fa-calendar-check mr-1"></i> ${escapeHTML(m.eventTitle)}</p>
+                            <p class="text-xs font-semibold">${escapeHTML(m.eventTime || '')}</p>
+                            ${m.eventNote ? `<p class="text-[11px] opacity-80">${escapeHTML(m.eventNote)}</p>` : ''}
+                        </div>
+                    `;
+                } else {
+                    bodyContent = `<p class="text-[14.5px] leading-relaxed whitespace-pre-wrap break-words">${escapeHTML(m.text)}</p>`;
+                }
+
+                return `
+                    <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+                        <div class="max-w-[82%] sm:max-w-[65%] rounded-2xl px-3.5 py-2 shadow-2xs ${
+                            isMe ? 'bg-wa-bubbleOut dark:bg-wa-bubbleOutDark text-gray-900 dark:text-white rounded-tr-xs' : 'bg-white dark:bg-wa-headerDark text-gray-900 dark:text-gray-100 rounded-tl-xs'
+                        }">
+                            ${bodyContent}
+                            <div class="flex items-center justify-end gap-1 mt-1 text-[10px] text-gray-500 dark:text-gray-300/75">
+                                <span>${m.time}</span>
+                                ${isMe ? `<i class="fa-solid fa-check-double ${state.privacy.readReceipts ? 'text-[#53BDEB]' : 'text-gray-400'}"></i>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = html;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function updateSendMicButton() {
+            const val = document.getElementById('message-input').value.trim();
+            document.getElementById('send-or-mic-icon').className = val.length > 0 ? 'fa-solid fa-paper-plane text-sm' : 'fa-solid fa-microphone text-base';
+        }
+
+        function handleSendOrMicClick() {
+            const input = document.getElementById('message-input');
+            if (input.value.trim().length > 0) {
+                sendMessageObject({ type: 'text', text: input.value.trim() });
+                input.value = '';
+                updateSendMicButton();
+            } else {
+                startVoiceRecording();
+            }
+        }
+
+        function handleSendMessage(e) { e.preventDefault(); handleSendOrMicClick(); }
+
+        function sendMessageObject(msgData) {
+            const chat = state.conversations.find(c => c.id === activeChatId);
+            if (!chat || chat.blocked) return;
+            const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            chat.messages.push({ id: 'm_' + Date.now(), sender: 'me', time: now, starred: false, ...msgData });
+            chat.lastTime = now;
+            saveState();
+            renderChatsList();
+            renderActiveMessages();
+        }
+
+        function handleChatPhotoUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => sendMessageObject({ type: 'photo', image: ev.target.result });
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function toggleEmojiStickerDrawer(force) {
+            const drawer = document.getElementById('emoji-sticker-drawer');
+            if (typeof force === 'boolean') drawer.classList.toggle('hidden', !force);
+            else drawer.classList.toggle('hidden');
+        }
+
+        function insertEmoji(emoji) {
+            const input = document.getElementById('message-input');
+            input.value += emoji;
+            input.focus();
+            updateSendMicButton();
+        }
+
+        function startVoiceRecording() {
+            voiceRecSeconds = 0;
+            document.getElementById('voice-rec-timer').textContent = '0:00';
+            document.getElementById('chat-input-footer').classList.add('hidden');
+            document.getElementById('voice-recording-bar').classList.remove('hidden');
+            clearInterval(voiceRecInterval);
+            voiceRecInterval = setInterval(() => {
+                voiceRecSeconds++;
+                const mins = Math.floor(voiceRecSeconds / 60);
+                const secs = String(voiceRecSeconds % 60).padStart(2, '0');
+                document.getElementById('voice-rec-timer').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function cancelVoiceRecording() {
+            clearInterval(voiceRecInterval);
+            document.getElementById('voice-recording-bar').classList.add('hidden');
+            document.getElementById('chat-input-footer').classList.remove('hidden');
+        }
+
+        function sendVoiceNote() {
+            const duration = document.getElementById('voice-rec-timer').textContent || '0:03';
+            cancelVoiceRecording();
+            sendMessageObject({ type: 'voice', duration });
+        }
+
+        function toggleChatOptionsMenu() { document.getElementById('chat-options-menu').classList.toggle('hidden'); }
+
+        function toggleBlockCurrentPeer() {
+            const chat = state.conversations.find(c => c.id === activeChatId);
+            if (!chat) return;
+            chat.blocked = !chat.blocked;
+            saveState();
+            openConversation(chat.id, false);
+        }
+
+        function clearCurrentChat() {
+            const chat = state.conversations.find(c => c.id === activeChatId);
+            if (!chat) return;
+            chat.messages = [];
+            saveState();
+            renderChatsList();
+            renderActiveMessages();
+        }
+
+        // CALL MOBILE NUMBER DIRECTLY + LOG CALL
+        function callSpecificNumber(phone, name) {
+            const cleanNum = String(phone || '').replace(/[^+\d]/g, '');
+            if (!cleanNum) {
+                showToast('No mobile number saved for this contact');
+                return;
+            }
+            state.callLogs.unshift({
+                id: 'cl_' + Date.now(),
+                name: name || cleanNum,
+                phone: cleanNum,
+                avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+                type: 'mobile',
+                direction: 'outgoing',
+                time: 'Just now',
+                duration: 'Dialed'
+            });
+            saveState();
+            renderCallLogs();
+            showToast(`Calling ${name || cleanNum} (${cleanNum})...`);
+            window.location.href = `tel:${cleanNum}`;
+        }
+
+        function callPeerMobileNumber() {
+            const chat = state.conversations.find(c => c.id === activeChatId);
+            if (!chat) return;
+            callSpecificNumber(chat.phone, chat.name);
+        }
+
+        async function initiateCall(type = 'video') {
+            const chat = state.conversations.find(c => c.id === activeChatId);
+            if (!chat) return;
+            callState.active = true;
+            callState.type = type;
+            callState.peer = chat;
+            callState.seconds = 0;
+
+            document.getElementById('call-peer-avatar').src = chat.avatar;
+            document.getElementById('call-peer-name').textContent = chat.name;
+            document.getElementById('call-peer-phone-display').textContent = chat.phone || '';
+            document.getElementById('call-type-label').textContent = 'FaceToFace HD Video Call';
+            document.getElementById('call-live-timer').textContent = 'Ringing...';
+
+            const overlay = document.getElementById('call-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            await startLocalCamera();
+
+            clearInterval(callState.timer);
+            setTimeout(() => {
+                if (!callState.active) return;
+                callState.timer = setInterval(() => {
+                    callState.seconds++;
+                    const m = String(Math.floor(callState.seconds / 60)).padStart(2, '0');
+                    const s = String(callState.seconds % 60).padStart(2, '0');
+                    document.getElementById('call-live-timer').textContent = `${m}:${s}`;
+                }, 1000);
+            }, 1200);
+        }
+
+        async function startLocalCamera() {
+            try {
+                if (callState.stream) callState.stream.getTracks().forEach(t => t.stop());
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: callState.facingMode }, audio: false });
+                callState.stream = stream;
+                const vid = document.getElementById('call-local-video');
+                vid.srcObject = stream;
+                vid.classList.remove('hidden');
+                document.getElementById('call-pip-fallback').classList.add('hidden');
+            } catch (e) {
+                document.getElementById('call-local-video').classList.add('hidden');
+                document.getElementById('call-pip-fallback').classList.remove('hidden');
+            }
+        }
+
+        function stopLocalCamera() {
+            if (callState.stream) { callState.stream.getTracks().forEach(t => t.stop()); callState.stream = null; }
+            document.getElementById('call-local-video').classList.add('hidden');
+            document.getElementById('call-pip-fallback').classList.remove('hidden');
+        }
+
+        function toggleCallMic() { callState.micOn = !callState.micOn; showToast(callState.micOn ? 'Mic unmuted' : 'Mic muted'); }
+        async function toggleCallCam() { callState.camOn = !callState.camOn; if (callState.camOn) await startLocalCamera(); else stopLocalCamera(); }
+
+        function endActiveCall() {
+            clearInterval(callState.timer);
+            stopLocalCamera();
+            callState.active = false;
+            const overlay = document.getElementById('call-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        // MODALS FOR NEW GROUP, NEW CONTACT, NEW COMMUNITY & NEW EVENT
+        function openAddContactModal(presetType = 'contact', titleText = 'New Contact') {
+            document.getElementById('new-peer-type').value = presetType;
+            document.getElementById('new-contact-modal-title').textContent = titleText;
+            document.getElementById('new-contact-modal').classList.remove('hidden');
+        }
+        function openNewGroupModal() { openAddContactModal('group', 'New Group'); }
+        function openNewCommunityModal() { openAddContactModal('community', 'New Community'); }
+        function closeAddContactModal() { document.getElementById('new-contact-modal').classList.add('hidden'); }
+
+        function createNewConversation() {
+            const name = document.getElementById('new-peer-name').value.trim();
+            const phone = document.getElementById('new-peer-phone').value.trim() || '+880 17XX-XXXXXX';
+            const type = document.getElementById('new-peer-type').value;
+            if (!name) { showToast('Enter name'); return; }
+
+            const newChat = {
+                id: 'chat_' + Date.now(),
+                name, phone,
+                avatar: type !== 'contact'
+                    ? 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=200&auto=format&fit=crop&q=80'
+                    : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+                online: true, verified: false, isGroup: type !== 'contact', blocked: false, unread: 0, lastTime: 'Just now',
+                messages: [{ id: 'm_init_' + Date.now(), sender: 'me', type: 'text', text: `Assalamu Alaikum ${name}!`, time: 'Just now', starred: false }]
+            };
+            state.conversations.unshift(newChat);
+            saveState();
+            renderAll();
+            openConversation(newChat.id);
+            closeAddContactModal();
+            document.getElementById('new-peer-name').value = '';
+            document.getElementById('new-peer-phone').value = '';
+        }
+
+        function openNewEventModal() { document.getElementById('new-event-modal').classList.remove('hidden'); }
+        function closeNewEventModal() { document.getElementById('new-event-modal').classList.add('hidden'); }
+
+        function createAndSendEvent() {
+            const title = document.getElementById('event-title-input').value.trim();
+            const dt = document.getElementById('event-datetime-input').value;
+            const note = document.getElementById('event-note-input').value.trim();
+            if (!title) { showToast('Enter event name'); return; }
+            sendMessageObject({
+                type: 'event',
+                eventTitle: title,
+                eventTime: dt ? new Date(dt).toLocaleString() : 'Scheduled Event',
+                eventNote: note
+            });
+            closeNewEventModal();
+            document.getElementById('event-title-input').value = '';
+            document.getElementById('event-note-input').value = '';
+            showToast('Event sent!');
+        }
+
+        function renderStatusList() {
+            document.getElementById('status-list').innerHTML = state.statuses.map(st => `
+                <div onclick="openStatusViewer('${st.id}')" class="flex items-center gap-3 p-2 rounded-2xl hover:bg-gray-100 dark:hover:bg-wa-hoverDark cursor-pointer transition">
+                    <img src="${st.avatar}" alt="${escapeHTML(st.author)}" class="w-11 h-11 rounded-full object-cover ring-2 ring-[#25D366]">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-bold text-sm truncate">${escapeHTML(st.author)}</h4>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 truncate">${escapeHTML(st.caption || st.time)}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderCallLogs() {
+            document.getElementById('calls-history-list').innerHTML = state.callLogs.map(log => `
+                <div class="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-wa-hoverDark transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <img src="${log.avatar}" alt="${escapeHTML(log.name)}" class="w-11 h-11 rounded-full object-cover shrink-0">
+                        <div class="min-w-0">
+                            <h4 class="font-bold text-sm truncate">${escapeHTML(log.name)}</h4>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHTML(log.phone || '')} · ${log.time}</p>
+                        </div>
+                    </div>
+                    <button onclick="callSpecificNumber('${escapeHTML(log.phone || '')}', '${escapeHTML(log.name)}')" class="w-9 h-9 rounded-full bg-[#008069]/10 text-[#008069] dark:text-[#25D366] flex items-center justify-center">
+                        <i class="fa-solid fa-phone text-sm"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function clearCallLogs() { state.callLogs = []; saveState(); renderCallLogs(); }
+
+        function openProfileModal() {
+            document.getElementById('profile-name-input').value = state.user.name;
+            document.getElementById('profile-phone-input').value = state.user.phone;
+            document.getElementById('profile-about-input').value = state.user.about;
+            document.getElementById('profile-modal').classList.remove('hidden');
+        }
+        function closeProfileModal() { document.getElementById('profile-modal').classList.add('hidden'); }
+
+        function saveUserProfile() {
+            state.user.name = document.getElementById('profile-name-input').value.trim() || state.user.name;
+            state.user.phone = document.getElementById('profile-phone-input').value.trim() || state.user.phone;
+            state.user.about = document.getElementById('profile-about-input').value.trim() || state.user.about;
+            syncUserUI(); saveState(); closeProfileModal(); showToast('Profile saved!');
+        }
+
+        function openContactInfoModal() {
+            const chat = state.conversations.find(c => c.id === activeChatId);
+            if (!chat) return;
+            document.getElementById('info-peer-avatar').src = chat.avatar;
+            document.getElementById('info-peer-name').textContent = chat.name;
+            document.getElementById('info-peer-phone').textContent = chat.phone || '';
+            document.getElementById('contact-info-modal').classList.remove('hidden');
+        }
+        function closeContactInfoModal() { document.getElementById('contact-info-modal').classList.add('hidden'); }
+
+        function openSettingsDetail(section) {
+            const titleEl = document.getElementById('settings-detail-title');
+            const bodyEl = document.getElementById('settings-detail-body');
+            if (section === 'account') {
+                titleEl.textContent = 'Account & Phone Connection';
+                bodyEl.innerHTML = `<div class="p-3 rounded-xl bg-gray-50 dark:bg-wa-bgDark space-y-2"><p class="font-bold">Phone: <span class="text-[#008069]">${escapeHTML(state.user.phone)}</span></p><button onclick="closeSettingsDetail(); openProfileModal();" class="px-4 py-2 rounded-full bg-[#008069] text-white text-xs font-bold">Edit Name or Number</button></div>`;
+            } else if (section === 'privacy') {
+                titleEl.textContent = 'Privacy';
+                bodyEl.innerHTML = `<label class="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-wa-bgDark cursor-pointer"><span class="font-bold">Read Receipts</span><input type="checkbox" ${state.privacy.readReceipts ? 'checked' : ''} onchange="state.privacy.readReceipts = this.checked; saveState(); renderActiveMessages();"></label>`;
+            } else {
+                titleEl.textContent = 'Chats & Theme';
+                bodyEl.innerHTML = `<button onclick="toggleDarkMode(); closeSettingsDetail();" class="w-full p-3 rounded-xl bg-gray-50 dark:bg-wa-bgDark flex items-center justify-between font-bold"><span>Dark / Light Mode</span><span>${state.darkMode ? 'Dark' : 'Light'}</span></button>`;
+            }
+            document.getElementById('settings-detail-modal').classList.remove('hidden');
+        }
+        function closeSettingsDetail() { document.getElementById('settings-detail-modal').classList.add('hidden'); }
+        function openHelpCenterModal() { document.getElementById('help-center-modal').classList.remove('hidden'); }
+        function closeHelpCenterModal() { document.getElementById('help-center-modal').classList.add('hidden'); }
+
+        function openStatusViewer(id) {
+            const st = state.statuses.find(s => s.id === id);
+            if (!st) return;
+            document.getElementById('viewer-status-avatar').src = st.avatar;
+            document.getElementById('viewer-status-author').textContent = st.author;
+            document.getElementById('viewer-status-time').textContent = st.time;
+            document.getElementById('viewer-status-image').src = st.image;
+            document.getElementById('viewer-status-caption').textContent = st.caption;
+            document.getElementById('status-viewer-modal').classList.remove('hidden');
+            let p = 0;
+            clearInterval(statusViewerTimer);
+            statusViewerTimer = setInterval(() => {
+                p += 2;
+                document.getElementById('status-progress-bar').style.width = p + '%';
+                if (p >= 100) closeStatusViewer();
+            }, 80);
+        }
+        function closeStatusViewer() { clearInterval(statusViewerTimer); document.getElementById('status-viewer-modal').classList.add('hidden'); }
+        function openAddStatusModal() { document.getElementById('add-status-modal').classList.remove('hidden'); }
+        function closeAddStatusModal() { document.getElementById('add-status-modal').classList.add('hidden'); }
+
+        function publishNewStatus() {
+            const img = document.getElementById('status-url-input').value.trim();
+            const cap = document.getElementById('status-caption-input').value.trim() || 'New Status ✨';
+            if (!img) return;
+            state.statuses.unshift({ id: 'st_' + Date.now(), author: state.user.name, avatar: state.user.avatar, image: img, caption: cap, time: 'Just now' });
+            saveState(); renderStatusList(); closeAddStatusModal();
+        }
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag]));
+        }
+    </script>
+</body>
+</html>
